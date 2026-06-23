@@ -14,11 +14,12 @@ function App() {
       <Route path="/" element={<AppLayout />}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/live" element={<Live />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/alerts" element={<Alerts />} />
         <Route path="/profile" element={<Profile />} />
       </Route>
+      <Route path="/live" element={<Live />} />
+
     </Routes>
   )
 }
