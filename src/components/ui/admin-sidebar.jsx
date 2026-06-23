@@ -1,0 +1,105 @@
+import { memo } from "react"
+import { NavLink, useLocation } from "react-router-dom"
+import { useTheme } from "@/hooks/useTheme"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+} from "@/components/ui/sidebar"
+import {
+  LayoutDashboard,
+  Cctv,
+  BarChart2,
+  BellRing,
+  Moon,
+  Sun,
+  User,
+} from "lucide-react"
+
+const menuItems = [
+  { title: "Dashboard", icon: LayoutDashboard, to: "/dashboard" },
+  { title: "Live Feed",  icon: Cctv,          to: "/live"      },
+  { title: "Reports",   icon: BarChart2,     to: "/reports"   },
+  { title: "Alerts",    icon: BellRing,       to: "/alerts"    },
+]
+
+export const AdminSidebar = memo(() => {
+  const { theme, setTheme } = useTheme()
+  const { pathname } = useLocation()
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" asChild>
+              <NavLink to="/dashboard">
+                <div className="bg-primary text-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
+                  <LayoutDashboard className="h-5 w-5" />
+                </div>
+                <div className="grid flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-semibold">Restaurant Eye</span>
+                  <span className="truncate text-xs">Admin Panel</span>
+                </div>
+              </NavLink>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {menuItems.map((item) => {
+                const Icon = item.icon
+                return (
+                  <SidebarMenuItem key={item.to}>
+                    <SidebarMenuButton asChild isActive={pathname === item.to} tooltip={item.title}>
+                      <NavLink to={item.to}>
+                        <Icon />
+                        <span>{item.title}</span>
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            >
+              {theme === "dark" ? <Sun /> : <Moon />}
+              <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild>
+              <NavLink to="/profile">
+                <User />
+                <span>Admin Profile</span>
+              </NavLink>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  )
+})
+AdminSidebar.displayName = "AdminSidebar"
