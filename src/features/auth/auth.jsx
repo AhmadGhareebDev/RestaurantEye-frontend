@@ -1,37 +1,84 @@
-import { Card , CardTitle , CardContent , CardHeader , CardDescription  } from "@/components/ui/card"
-import {  FieldGroup , FieldLabel } from "@/components/ui/field"
-import { UserLock } from "lucide-react"
-import { Input } from "@/components/ui/input" 
-import  { ModeToggle } from "@/components/web/mode-toggle"
-
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  Card,
+  CardTitle,
+  CardContent,
+  CardHeader,
+  CardDescription,
+} from "@/components/ui/card";
+import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+  FieldError,
+} from "@/components/ui/field";
+import { Button } from "@/components/ui/button";
+import { UserLock } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { ModeToggle } from "@/components/web/mode-toggle";
+import { login } from "./authApi";
 
 function Auth() {
-  return (
-    <div className=" relative flex min-h-screen items-center justify-center bg-background w-full">
-      <Card className="max-w-md w-full">
-        <CardHeader>
-            <UserLock className="mx-auto size-10" />
-          <CardTitle className="text-2xl font-bold text-center mb-4">Save Portal</CardTitle>
-          <CardDescription className="text-center mb-4">
-            Please enter your credentials to access the application.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-            <FieldGroup>
-                <FieldLabel htmlFor="username">Username</FieldLabel>
-                <Input id="username" placeholder="Enter your username" />
-            
-                <FieldLabel htmlFor="password">Password</FieldLabel>
-                <Input id="password" type="password" placeholder="Enter your password" />
-            </FieldGroup>
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
 
-        </CardContent>
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      const res = await login(password);
+      localStorage.setItem("token", res.data.token);
+      navigate("/dashboard");
+    } catch (err) {
+      setError("Invalid password");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="relative flex min-h-screen items-center justify-center bg-background w-full">
+      <Card className="max-w-md w-full">
+        <form onSubmit={handleSubmit}>
+          <CardHeader>
+            <UserLock className="mx-auto size-10" />
+            <CardTitle className="text-2xl font-bold text-center mb-4">
+              Save Portal
+            </CardTitle>
+            <CardDescription className="text-center mb-4">
+              Please enter your password to access the application.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              <Field data-invalid={!!error}>
+                <FieldLabel htmlFor="password">Password</FieldLabel>
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  aria-invalid={!!error}
+                />
+                <FieldError>{error}</FieldError>
+              </Field>
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading ? "Logging in..." : "Login"}
+              </Button>
+            </FieldGroup>
+          </CardContent>
+        </form>
       </Card>
-      <div  className="absolute bottom-4 right-4">
-      <ModeToggle />
+      <div className="absolute bottom-4 right-4">
+        <ModeToggle />
       </div>
     </div>
-  )
+  );
 }
 
-export default Auth
+export default Auth;

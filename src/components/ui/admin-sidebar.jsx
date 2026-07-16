@@ -1,6 +1,6 @@
-import { memo } from "react"
-import { NavLink, useLocation } from "react-router-dom"
-import { useTheme } from "@/hooks/useTheme"
+import { memo } from "react";
+import { NavLink, useLocation } from "react-router-dom";
+import { useTheme } from "@/hooks/useTheme";
 import {
   Sidebar,
   SidebarContent,
@@ -13,7 +13,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
-} from "@/components/ui/sidebar"
+} from "@/components/ui/sidebar";
 import {
   LayoutDashboard,
   Cctv,
@@ -22,18 +22,20 @@ import {
   Moon,
   Sun,
   User,
-} from "lucide-react"
+  Settings,
+} from "lucide-react";
 
 const menuItems = [
   { title: "Dashboard", icon: LayoutDashboard, to: "/dashboard" },
-  { title: "Live Feed",  icon: Cctv,          to: "/live"      },
-  { title: "Reports",   icon: BarChart2,     to: "/reports"   },
-  { title: "Alerts",    icon: BellRing,       to: "/alerts"    },
-]
+  { title: "Live Feed", icon: Cctv, to: "/live" },
+  { title: "Reports", icon: BarChart2, to: "/reports" },
+  { title: "Alerts", icon: BellRing, to: "/alerts" },
+  { title: "Config", icon: Settings, to: "/config" },
+];
 
 export const AdminSidebar = memo(() => {
-  const { theme, setTheme } = useTheme()
-  const { pathname } = useLocation()
+  const { theme, setTheme } = useTheme();
+  const { pathname } = useLocation();
 
   return (
     <Sidebar collapsible="icon">
@@ -61,17 +63,21 @@ export const AdminSidebar = memo(() => {
           <SidebarGroupContent>
             <SidebarMenu>
               {menuItems.map((item) => {
-                const Icon = item.icon
+                const Icon = item.icon;
                 return (
                   <SidebarMenuItem key={item.to}>
-                    <SidebarMenuButton asChild isActive={pathname === item.to} tooltip={item.title}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={pathname === item.to}
+                      tooltip={item.title}
+                    >
                       <NavLink to={item.to}>
                         <Icon />
                         <span>{item.title}</span>
                       </NavLink>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
-                )
+                );
               })}
             </SidebarMenu>
           </SidebarGroupContent>
@@ -100,6 +106,6 @@ export const AdminSidebar = memo(() => {
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
-  )
-})
-AdminSidebar.displayName = "AdminSidebar"
+  );
+});
+AdminSidebar.displayName = "AdminSidebar";
