@@ -20,6 +20,7 @@ import { ModeToggle } from "@/components/web/mode-toggle";
 import { login } from "./authApi";
 
 function Auth() {
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -30,11 +31,15 @@ function Auth() {
     setError("");
     setLoading(true);
     try {
-      const res = await login(password);
-      localStorage.setItem("token", res.data.token);
+      const res = await login(email, password);
+      localStorage.setItem("token", res.data.access_token);
       navigate("/dashboard");
     } catch (err) {
-      setError("Invalid password");
+      const detail = err.response?.data?.detail;
+      const message = Array.isArray(detail)
+        ? detail.map((d) => d.msg).join(", ")
+        : detail || "Invalid email or password";
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -55,6 +60,17 @@ function Auth() {
           </CardHeader>
           <CardContent>
             <FieldGroup>
+              <Field data-invalid={!!error}>
+                <FieldLabel htmlFor="email">Email</FieldLabel>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="Enter your email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  aria-invalid={!!error}
+                />
+              </Field>
               <Field data-invalid={!!error}>
                 <FieldLabel htmlFor="password">Password</FieldLabel>
                 <Input

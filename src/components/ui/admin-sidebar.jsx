@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useTheme } from "@/hooks/useTheme";
 import {
   Sidebar,
@@ -23,7 +24,9 @@ import {
   Sun,
   User,
   Settings,
+  LogOut,
 } from "lucide-react";
+import { logout } from "@/features/auth/authApi";
 
 const menuItems = [
   { title: "Dashboard", icon: LayoutDashboard, to: "/dashboard" },
@@ -36,6 +39,18 @@ const menuItems = [
 export const AdminSidebar = memo(() => {
   const { theme, setTheme } = useTheme();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      // ignore — proceed to clear local session regardless
+    } finally {
+      localStorage.removeItem("token");
+      navigate("/login");
+    }
+  };
 
   return (
     <Sidebar collapsible="icon">
@@ -100,6 +115,12 @@ export const AdminSidebar = memo(() => {
                 <User />
                 <span>Admin Profile</span>
               </NavLink>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton onClick={handleLogout}>
+              <LogOut />
+              <span>Logout</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
