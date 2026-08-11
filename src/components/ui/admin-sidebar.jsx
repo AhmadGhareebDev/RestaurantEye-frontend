@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "@/hooks/useTheme";
@@ -19,7 +19,6 @@ import {
   LayoutDashboard,
   Cctv,
   BarChart2,
-  BellRing,
   Moon,
   Sun,
   User,
@@ -27,12 +26,14 @@ import {
   LogOut,
 } from "lucide-react";
 import { logout } from "@/features/auth/authApi";
+import AlertsBadge from "@/features/alerts/components/AlertsBadge";
+import AlertsPanel from "@/features/alerts/components/AlertsPanel";
+import { MOCK_ALERTS } from "@/lib/mocks/alerts";
 
 const menuItems = [
   { title: "Dashboard", icon: LayoutDashboard, to: "/dashboard" },
   { title: "Live Feed", icon: Cctv, to: "/live" },
   { title: "Reports", icon: BarChart2, to: "/reports" },
-  { title: "Alerts", icon: BellRing, to: "/alerts" },
   { title: "Config", icon: Settings, to: "/config" },
 ];
 
@@ -40,6 +41,18 @@ export const AdminSidebar = memo(() => {
   const { theme, setTheme } = useTheme();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+
+  // TODO: replace with real alerts data source
+  const [isAlertsPanelOpen, setIsAlertsPanelOpen] = useState(false);
+  const [alerts, setAlerts] = useState(MOCK_ALERTS);
+
+  const handleResolve = (id) => {
+    setAlerts((current) => current.filter((alert) => alert.id !== id));
+  };
+
+  const activeAlertsCount = alerts.filter(
+    (alert) => alert.status === "ACTIVE",
+  ).length;
 
   const handleLogout = async () => {
     try {
@@ -94,10 +107,21 @@ export const AdminSidebar = memo(() => {
                   </SidebarMenuItem>
                 );
               })}
+              <AlertsBadge
+                count={activeAlertsCount}
+                onClick={() => setIsAlertsPanelOpen(true)}
+              />
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+
+      <AlertsPanel
+        alerts={alerts}
+        isOpen={isAlertsPanelOpen}
+        onOpenChange={setIsAlertsPanelOpen}
+        onResolve={handleResolve}
+      />
 
       <SidebarFooter>
         <SidebarMenu>
