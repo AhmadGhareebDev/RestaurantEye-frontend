@@ -8,6 +8,7 @@ import Alerts from "@/features/alerts/alerts";
 import Profile from "@/features/profile/profile";
 import AppLayout from "./layouts/AppLayout";
 import Config from "@/features/config/config";
+import Settings from "@/features/settings/settings";
 
 function App() {
   return (
@@ -21,6 +22,7 @@ function App() {
           <Route path="/alerts" element={<Alerts />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/config" element={<Config />} />
+          <Route path="/settings" element={<Settings />} />
         </Route>
         <Route path="/live" element={<Live />} />
       </Route>

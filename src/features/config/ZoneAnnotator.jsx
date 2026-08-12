@@ -49,6 +49,7 @@ function ZoneAnnotator() {
       if (img) ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
       const zones = zonesByCam[currentCam] || [];
+      
       zones.forEach((z) =>
         drawPolygon(
           ctx,
@@ -77,21 +78,7 @@ function ZoneAnnotator() {
     [zonesByCam, currentCam],
   );
 
-  const drawPolygon = (ctx, pts, label) => {
-    ctx.strokeStyle = "#22c55e";
-    ctx.fillStyle = "rgba(34,197,94,0.12)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    if (label && pts[0]) {
-      ctx.fillStyle = "#e2e8f0";
-      ctx.font = "11px sans-serif";
-      ctx.fillText(label, pts[0][0] + 4, pts[0][1] - 4);
-    }
-  };
+
 
   const selectCamera = (camId) => {
     setCurrentCam(camId);
