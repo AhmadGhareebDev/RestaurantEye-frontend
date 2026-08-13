@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "@/hooks/useTheme";
@@ -29,7 +29,7 @@ import {
 import { logout } from "@/features/auth/authApi";
 import AlertsBadge from "@/features/alerts/components/AlertsBadge";
 import AlertsPanel from "@/features/alerts/components/AlertsPanel";
-import { MOCK_ALERTS } from "@/lib/mocks/alerts";
+import { getAlerts, resolveAlert } from "@/features/alerts/alertsApi";
 
 const menuItems = [
   { title: "Dashboard", icon: LayoutDashboard, to: "/dashboard" },
@@ -44,17 +44,48 @@ export const AdminSidebar = memo(() => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
-  // TODO: replace with real alerts data source
   const [isAlertsPanelOpen, setIsAlertsPanelOpen] = useState(false);
-  const [alerts, setAlerts] = useState(MOCK_ALERTS);
+  const [alerts, setAlerts] = useState([]);
+  const [isAlertsLoading, setIsAlertsLoading] = useState(true);
+  const [alertsFilter, setAlertsFilter] = useState("ACTIVE");
+  const [resolvingIds, setResolvingIds] = useState(new Set());
+  const [alertsError, setAlertsError] = useState("");
 
-  const handleResolve = (id) => {
-    setAlerts((current) => current.filter((alert) => alert.id !== id));
+  useEffect(() => {
+    const loadAlerts = async () => {
+      setAlertsError("");
+      try {
+        const res = await getAlerts(alertsFilter);
+        setAlerts(res.data.alerts);
+      } catch {
+        setAlertsError("Couldn't load alerts. Try reopening the panel.");
+      } finally {
+        setIsAlertsLoading(false);
+      }
+    };
+    loadAlerts();
+  }, [alertsFilter]);
+
+  const handleResolve = async (id) => {
+    setResolvingIds((prev) => new Set(prev).add(id));
+    setAlertsError("");
+    try {
+      await resolveAlert(id);
+      setAlerts((current) => current.filter((alert) => alert.id !== id));
+    } catch {
+      setAlertsError(
+        "Couldn't resolve that alert. It may already be resolved.",
+      );
+    } finally {
+      setResolvingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
   };
 
-  const activeAlertsCount = alerts.filter(
-    (alert) => alert.status === "ACTIVE",
-  ).length;
+  const activeAlertsCount = alertsFilter === "ACTIVE" ? alerts.length : 0;
 
   const handleLogout = async () => {
     try {
@@ -123,6 +154,11 @@ export const AdminSidebar = memo(() => {
         isOpen={isAlertsPanelOpen}
         onOpenChange={setIsAlertsPanelOpen}
         onResolve={handleResolve}
+        isLoading={isAlertsLoading}
+        statusFilter={alertsFilter}
+        onFilterChange={setAlertsFilter}
+        resolvingIds={resolvingIds}
+        error={alertsError}
       />
 
       <SidebarFooter>

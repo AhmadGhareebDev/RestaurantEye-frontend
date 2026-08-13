@@ -6,7 +6,7 @@ function formatAlertType(alertType) {
   return alertType.replaceAll("_", " ").toLowerCase();
 }
 
-function AlertItem({ alert, onResolve }) {
+function AlertItem({ alert, onResolve, isResolving = false }) {
   const isResolved = alert.status === "RESOLVED";
 
   return (
@@ -30,9 +30,10 @@ function AlertItem({ alert, onResolve }) {
           <Button
             variant="outline"
             size="sm"
+            disabled={isResolving}
             onClick={() => onResolve(alert.id)}
           >
-            Resolve
+            {isResolving ? "Resolving…" : "Resolve"}
           </Button>
         )}
       </div>
