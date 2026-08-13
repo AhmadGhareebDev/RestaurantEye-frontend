@@ -5,6 +5,7 @@ import {
   SidebarTrigger,
 } from '@/components/ui/sidebar'
 import { AdminSidebar } from '@/components/ui/admin-sidebar'
+import { Toaster } from '@/components/ui/toaster'
 
 function AppLayout() {
   return (
@@ -19,6 +20,8 @@ function AppLayout() {
           <Outlet />
         </div>
       </SidebarInset>
+
+      <Toaster />
     </SidebarProvider>
   )
 }

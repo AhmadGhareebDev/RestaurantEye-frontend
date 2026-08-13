@@ -23,6 +23,7 @@ import {
   Sun,
   User,
   Settings,
+  SlidersHorizontal,
   LogOut,
 } from "lucide-react";
 import { logout } from "@/features/auth/authApi";
@@ -35,6 +36,7 @@ const menuItems = [
   { title: "Live Feed", icon: Cctv, to: "/live" },
   { title: "Reports", icon: BarChart2, to: "/reports" },
   { title: "Config", icon: Settings, to: "/config" },
+  { title: "Settings", icon: SlidersHorizontal, to: "/settings" },
 ];
 
 export const AdminSidebar = memo(() => {
