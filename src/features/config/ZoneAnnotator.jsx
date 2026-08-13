@@ -1,7 +1,13 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { CAMERAS } from "./cameras";
 import { ZONE_TYPES } from "./zoneTypes";
-import { saveZonesConfig } from "./configApi";
+import {
+  getZonesForCamera,
+  getCameraSnapshot,
+  createZone,
+  updateZone,
+  deleteZoneApi,
+} from "./configApi";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +19,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+const ZONE_COLORS = {
+  service_path: "#f97316",
+  table_area: "#22c55e",
+  table: "#3b82f6",
+};
+
+const getDisplayType = (z) => z.original_zone_type ?? z.zone_type;
+
 function ZoneAnnotator() {
   const [currentCam, setCurrentCam] = useState(null);
   const [images, setImages] = useState({});
@@ -23,6 +37,7 @@ function ZoneAnnotator() {
   const [zoneName, setZoneName] = useState("");
   const [scale, setScale] = useState(1);
   const [status, setStatus] = useState("");
+  const [editingZoneId, setEditingZoneId] = useState(null);
   const canvasRef = useRef(null);
   const wrapRef = useRef(null);
 
@@ -37,7 +52,22 @@ function ZoneAnnotator() {
     const canvas = canvasRef.current;
     canvas.width = Math.round(img.naturalWidth * s);
     canvas.height = Math.round(img.naturalHeight * s);
-    draw(img, s, []);
+  };
+
+  const drawPolygon = (ctx, pts, label, color = "#22c55e") => {
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color + "1f";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    if (label && pts[0]) {
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "11px sans-serif";
+      ctx.fillText(label, pts[0][0] + 4, pts[0][1] - 4);
+    }
   };
 
   const draw = useCallback(
@@ -49,12 +79,12 @@ function ZoneAnnotator() {
       if (img) ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
       const zones = zonesByCam[currentCam] || [];
-      
       zones.forEach((z) =>
         drawPolygon(
           ctx,
-          z.points.map(([x, y]) => [x * s, y * s]),
-          z.zone_name,
+          z.polygon_coordinates.points.map((p) => [p.x * s, p.y * s]),
+          z.name,
+          ZONE_COLORS[getDisplayType(z)] || "#22c55e",
         ),
       );
 
@@ -78,28 +108,42 @@ function ZoneAnnotator() {
     [zonesByCam, currentCam],
   );
 
-
-
-  const selectCamera = (camId) => {
+  const selectCamera = async (camId) => {
     setCurrentCam(camId);
     setPoints([]);
     setStatus("");
+
+    if (!zonesByCam[camId]) {
+      try {
+        const res = await getZonesForCamera(camId);
+        setZonesByCam((prev) => ({ ...prev, [camId]: res.data }));
+      } catch {
+        setStatus("Failed to load zones for this camera");
+      }
+    }
 
     if (images[camId]) {
       requestAnimationFrame(() => setupCanvas(images[camId].img));
       return;
     }
 
-    const img = new Image();
-    img.onload = () => {
-      setImages((prev) => ({
-        ...prev,
-        [camId]: { img, w: img.naturalWidth, h: img.naturalHeight },
-      }));
-      requestAnimationFrame(() => setupCanvas(img));
-    };
-    img.onerror = () => setStatus("No reference image found for this camera");
-    img.src = `/reference_frames/${camId}_reference.jpg`;
+    try {
+      const res = await getCameraSnapshot(camId);
+      const url = URL.createObjectURL(res.data);
+      const img = new Image();
+      img.onload = () => {
+        setImages((prev) => ({
+          ...prev,
+          [camId]: { img, w: img.naturalWidth, h: img.naturalHeight },
+        }));
+        requestAnimationFrame(() => setupCanvas(img));
+        URL.revokeObjectURL(url);
+      };
+      img.onerror = () => setStatus("No reference image found for this camera");
+      img.src = url;
+    } catch {
+      setStatus("No reference image found for this camera");
+    }
   };
 
   const handleCanvasClick = (e) => {
@@ -118,7 +162,7 @@ function ZoneAnnotator() {
     draw(images[currentCam]?.img, scale, newPts);
   };
 
-  const finishZone = () => {
+  const finishZone = async () => {
     if (points.length < 3) {
       setStatus("Need at least 3 points");
       return;
@@ -127,33 +171,66 @@ function ZoneAnnotator() {
       setStatus("Set a zone type");
       return;
     }
-    const origPoints = points.map(([x, y]) => [
-      Math.round(x / scale),
-      Math.round(y / scale),
-    ]);
+    const origPoints = points.map(([x, y]) => ({
+      x: Math.round(x / scale),
+      y: Math.round(y / scale),
+    }));
     const existing = zonesByCam[currentCam] || [];
-    const id = `${currentCam}_${activeType}_${existing.length + 1}`;
+    const imgData = images[currentCam];
     const newZone = {
-      zone_id: id,
+      id: null,
+      camera_id: currentCam,
+      name: zoneName || `${activeType} ${existing.length + 1}`,
       zone_type: activeType,
-      zone_name: zoneName || `${activeType} ${existing.length + 1}`,
-      points: origPoints,
+      original_zone_type: activeType,
+      polygon_coordinates: {
+        points: origPoints,
+        image_size: { width: imgData.w, height: imgData.h },
+      },
+      parent_zone_id: null,
+      excludes_tables: false,
+      auto_generated: false,
     };
-    const updated = { ...zonesByCam, [currentCam]: [...existing, newZone] };
-    setZonesByCam(updated);
-    setPoints([]);
-    setZoneName("");
-    setStatus(`Saved "${newZone.zone_name}"`);
-    draw(images[currentCam].img, scale, []);
+    try {
+      let saved;
+      if (editingZoneId) {
+        const res = await updateZone(editingZoneId, newZone);
+        saved = res.data;
+        const updated = {
+          ...zonesByCam,
+          [currentCam]: existing.map((z) =>
+            z.id === editingZoneId ? saved : z,
+          ),
+        };
+        setZonesByCam(updated);
+      } else {
+        const res = await createZone(newZone);
+        saved = res.data;
+        setZonesByCam({ ...zonesByCam, [currentCam]: [...existing, saved] });
+      }
+      setPoints([]);
+      setZoneName("");
+      setEditingZoneId(null);
+      setStatus(`Saved "${saved.name}"`);
+      draw(images[currentCam].img, scale, []);
+    } catch {
+      setStatus("Failed to save zone");
+    }
   };
 
-  const deleteZone = (index) => {
-    const updated = {
-      ...zonesByCam,
-      [currentCam]: zonesByCam[currentCam].filter((_, i) => i !== index),
-    };
-    setZonesByCam(updated);
-    draw(images[currentCam]?.img, scale, points);
+  const deleteZone = async (index) => {
+    const zone = zonesByCam[currentCam][index];
+    try {
+      await deleteZoneApi(zone.id);
+      const updated = {
+        ...zonesByCam,
+        [currentCam]: zonesByCam[currentCam].filter((_, i) => i !== index),
+      };
+      setZonesByCam(updated);
+      draw(images[currentCam]?.img, scale, points);
+    } catch {
+      setStatus("Failed to delete zone");
+    }
   };
 
   const buildOutput = () => {
@@ -168,16 +245,6 @@ function ZoneAnnotator() {
       };
     }
     return out;
-  };
-
-  const handleSave = async () => {
-    const config = buildOutput();
-    try {
-      await saveZonesConfig(config);
-      setStatus("Config saved to backend");
-    } catch (err) {
-      setStatus("Failed to save config");
-    }
   };
 
   const handleExport = () => {
@@ -195,6 +262,11 @@ function ZoneAnnotator() {
 
   const currentZones = zonesByCam[currentCam] || [];
 
+  useEffect(() => {
+    if (currentCam && images[currentCam]) {
+      draw(images[currentCam].img, scale, points);
+    }
+  }, [currentCam, images, zonesByCam, scale, points, draw]);
   return (
     <div className="flex gap-4 h-full min-h-0">
       <Card className="w-64 flex flex-col overflow-hidden">
@@ -281,7 +353,6 @@ function ZoneAnnotator() {
           <Button variant="outline" onClick={handleExport}>
             Export JSON
           </Button>
-          <Button onClick={handleSave}>Save to Backend</Button>
         </div>
       </div>
 
@@ -295,10 +366,19 @@ function ZoneAnnotator() {
           )}
           {currentZones.map((z, i) => (
             <div
-              key={z.zone_id}
+              key={z.id || i}
               className="flex items-center justify-between text-xs py-1"
             >
-              <span className="truncate">{z.zone_name}</span>
+              <span
+                className="truncate cursor-pointer"
+                onClick={() => {
+                  setEditingZoneId(z.id);
+                  setZoneName(z.name);
+                  setZoneType(getDisplayType(z));
+                }}
+              >
+                {z.name}
+              </span>
               <button
                 onClick={() => deleteZone(i)}
                 className="text-destructive px-1"
