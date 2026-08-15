@@ -21,6 +21,12 @@ export default defineConfig({
       "/api/v1/video": {
         target: "http://localhost:8000",
         changeOrigin: true,
+      },
+      // Same-origin for the /ws/dashboard WebSocket (CAMERA_STREAM_* events)
+      "/ws": {
+        target: "ws://localhost:8000",
+        ws: true,
+        changeOrigin: true,
       }
     }
   }

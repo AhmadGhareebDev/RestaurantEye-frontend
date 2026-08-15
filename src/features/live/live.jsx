@@ -1,7 +1,8 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, LayoutDashboard, RefreshCw, VideoOff, Loader2, Maximize, Minimize } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import useMjpegStream from '@/hooks/useMjpegStream';
+import useDashboardSocket from '@/hooks/useDashboardSocket';
 import { CAMERAS } from '@/features/config/cameras';
 
 const LABELS = {
@@ -28,8 +29,11 @@ const cameras = CAMERAS.map((cam) => ({
   label: LABELS[cam.id] || cam.name,
 }));
 
-function CameraTile({ cam, isMain, onSelect }) {
-  const { src, status, mode, retry, reloadToken, handleLoad, handleError } = useMjpegStream(cam.id, { probe: isMain });
+function CameraTile({ cam, isMain, reloadSignal, onSelect }) {
+  const { src, status, mode, retry, reloadToken, handleLoad, handleError } = useMjpegStream(cam.id, {
+    probe: isMain,
+    reloadSignal,
+  });
   const containerRef = useRef(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -128,7 +132,21 @@ function CameraTile({ cam, isMain, onSelect }) {
 
 export default function Live() {
   const [mainIds, setMainIds] = useState([cameras[0]?.id, cameras[1]?.id].filter(Boolean));
+  const [signals, setSignals] = useState({});
   const scrollContainerRef = useRef(null);
+
+  const bumpSignal = useCallback((camId) => {
+    setSignals((s) => ({ ...s, [camId]: (s[camId] || 0) + 1 }));
+  }, []);
+
+  useDashboardSocket({
+    onEvent: useCallback((msg) => {
+      const type = msg?.event_type;
+      if ((type === 'CAMERA_STREAM_STARTED' || type === 'CAMERA_STREAM_STOPPED') && msg.camera_id) {
+        bumpSignal(msg.camera_id);
+      }
+    }, [bumpSignal]),
+  });
 
   const selectMain = (camId) => {
     if (mainIds.includes(camId)) return;
@@ -162,7 +180,7 @@ export default function Live() {
         {mainIds.map((id) => {
           const cam = cameras.find((c) => c.id === id);
           if (!cam) return null;
-          return <CameraTile key={id} cam={cam} isMain onSelect={() => {}} />;
+          return <CameraTile key={id} cam={cam} isMain reloadSignal={signals[id] || 0} onSelect={() => {}} />;
         })}
       </div>
 
@@ -184,7 +202,7 @@ export default function Live() {
             const isMain = mainIds.includes(cam.id);
             return (
               <div key={cam.id} className={`${isMain ? 'opacity-60 scale-95' : ''} transition-all`}>
-                <CameraTile cam={cam} isMain={false} onSelect={() => selectMain(cam.id)} />
+                <CameraTile cam={cam} isMain={false} reloadSignal={signals[cam.id] || 0} onSelect={() => selectMain(cam.id)} />
               </div>
             );
           })}

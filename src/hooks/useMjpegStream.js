@@ -25,7 +25,7 @@ function buildStreamUrl(cameraId, token, cacheBuster) {
   return cacheBuster ? `${url}&_t=${cacheBuster}` : url;
 }
 
-export default function useMjpegStream(cameraId, { probe = false } = {}) {
+export default function useMjpegStream(cameraId, { probe = false, reloadSignal = 0 } = {}) {
   const [status, setStatus] = useState(() =>
     localStorage.getItem(TOKEN_KEY) ? "loading" : "noToken",
   );
@@ -107,6 +107,12 @@ export default function useMjpegStream(cameraId, { probe = false } = {}) {
     if (mode === "annotated" && prev !== "annotated") reload();
     prevModeRef.current = mode;
   }, [mode, reload]);
+
+  useEffect(() => {
+    if (reloadSignal <= 0) return;
+    const t = setTimeout(reload, 0);
+    return () => clearTimeout(t);
+  }, [reloadSignal, reload]);
 
   useEffect(() => {
     if (status !== "streaming") return;
