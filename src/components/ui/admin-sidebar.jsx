@@ -1,7 +1,8 @@
-import { memo, useState, useEffect } from "react";
+import { memo, useState, useEffect, useCallback } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "@/hooks/useTheme";
+import { useAlertsSocket } from "@/features/alerts/useAlertsSocket";
 import {
   Sidebar,
   SidebarContent,
@@ -51,20 +52,29 @@ export const AdminSidebar = memo(() => {
   const [resolvingIds, setResolvingIds] = useState(new Set());
   const [alertsError, setAlertsError] = useState("");
 
-  useEffect(() => {
-    const loadAlerts = async () => {
-      setAlertsError("");
-      try {
-        const res = await getAlerts(alertsFilter);
-        setAlerts(res.data.alerts);
-      } catch {
-        setAlertsError("Couldn't load alerts. Try reopening the panel.");
-      } finally {
-        setIsAlertsLoading(false);
-      }
-    };
-    loadAlerts();
+  const loadAlerts = useCallback(async () => {
+    setAlertsError("");
+    try {
+      const res = await getAlerts(alertsFilter);
+      setAlerts(res.data.alerts);
+    } catch {
+      setAlertsError("Couldn't load alerts. Try reopening the panel.");
+    } finally {
+      setIsAlertsLoading(false);
+    }
   }, [alertsFilter]);
+
+  useEffect(() => {
+    loadAlerts();
+  }, [loadAlerts]);
+
+  useAlertsSocket({
+    onNewAlert: () => {
+      // Only refetch if they're viewing ACTIVE — a NEW_ALERT is always
+      // active by definition, no point refetching the RESOLVED tab.
+      if (alertsFilter === "ACTIVE") loadAlerts();
+    },
+  });
 
   const handleResolve = async (id) => {
     setResolvingIds((prev) => new Set(prev).add(id));
