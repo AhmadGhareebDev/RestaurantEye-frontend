@@ -14,5 +14,14 @@ export default defineConfig({
     alias: {
       "@": path.resolve(__dirname, "./src")
     }
+  },
+  server: {
+    proxy: {
+      // Same-origin for MJPEG so the probe can read X-Stream-Source
+      "/api/v1/video": {
+        target: "http://localhost:8000",
+        changeOrigin: true,
+      }
+    }
   }
 })
