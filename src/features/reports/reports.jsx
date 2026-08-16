@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import SectionCard from "@/features/dashboard/components/SectionCard";
 import EmptyState from "@/features/dashboard/components/EmptyState";
 import { BarChart2 } from "lucide-react";
-import { useHistoricalKpis } from "@/hooks/useHistoricalKpis";
+import { useHistoricalKpis } from "@/hooks/usehistoricalkpis";
 
 const ALERT_TYPE_COLORS = {
   DELAY_ALERT: "#f87171",

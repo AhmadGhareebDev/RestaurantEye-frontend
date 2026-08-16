@@ -6,16 +6,35 @@ import {
 } from "@/features/dashboard/liveStatusApi";
 import { getRealtimeKpis } from "@/features/reports/kpisapi";
 
+// Derive the WS URL from VITE_API_URL so there's no second env var to keep
+// in sync. e.g. VITE_API_URL="http://127.0.0.1:8000/api/v1"
+// -> ws://127.0.0.1:8000/ws/dashboard
 function getWsUrl() {
   const apiUrl = new URL(import.meta.env.VITE_API_URL);
   const wsProtocol = apiUrl.protocol === "https:" ? "wss:" : "ws:";
   return `${wsProtocol}//${apiUrl.host}/ws/dashboard`;
 }
 
+/**
+ * Owns live tables/workers/zones state for the dashboard.
+ *
+ * - Loads current state via REST on mount (required first — the socket only
+ *   streams events that happen AFTER it connects, no initial snapshot).
+ * - Opens /ws/dashboard and reduces incoming events into the same state.
+ * - Close code 1008 = auth failure -> same handling as a REST 401
+ *   (api.js's interceptor already does this for REST; we mirror it here
+ *   since the socket doesn't go through axios).
+ * - No missed-event replay on reconnect -> re-fetch REST state each time
+ *   the socket reconnects.
+ */
 export function useLiveStatus() {
   const [tables, setTables] = useState([]);
   const [workers, setWorkers] = useState([]);
   const [zones, setZones] = useState([]);
+  // Only piece of /kpis/realtime not derivable from tables/workers state —
+  // this hook doesn't track individual customer sessions, just the count.
+  // Seeded once from the initial snapshot, then nudged by CUSTOMER_SEATED /
+  // CUSTOMER_LEFT events so it stays live without re-polling the endpoint.
   const [customersCurrent, setCustomersCurrent] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -24,6 +43,10 @@ export function useLiveStatus() {
   const retryTimeoutRef = useRef(null);
   const retryDelayRef = useRef(1000);
   const unmountedRef = useRef(false);
+  // Holds the latest connectSocket so the reconnect timeout below can call
+  // it without referencing the `const connectSocket` binding directly —
+  // that self-reference inside its own useCallback body is a temporal
+  // dead zone error (can't access before initialization).
   const connectSocketRef = useRef(null);
 
   const loadInitialState = useCallback(async () => {
@@ -41,6 +64,9 @@ export function useLiveStatus() {
       setZones(zonesRes.data.zones);
       setCustomersCurrent(kpisRes.data.customers_current);
     } catch {
+      // 401s are already handled globally by the axios interceptor
+      // (clears token, redirects to /login). Anything else is likely
+      // the API being down.
       if (!unmountedRef.current) {
         setError("Could not load live status.");
       }
@@ -63,20 +89,48 @@ export function useLiveStatus() {
       }
 
       case "STAFF_IDLE": {
-        setWorkers((prev) =>
-          prev.map((w) =>
-            w.entity_id === msg.global_id ? { ...w, status: "IDLE" } : w,
-          ),
-        );
+        setWorkers((prev) => {
+          const exists = prev.some((w) => w.entity_id === msg.global_id);
+          if (exists) {
+            return prev.map((w) =>
+              w.entity_id === msg.global_id ? { ...w, status: "IDLE" } : w,
+            );
+          }
+          // Worker not seen before this session (e.g. first sighting) —
+          // .map() alone can never add a new entry, only update an
+          // existing one, so without this branch a brand-new worker
+          // silently never appears until the next full page refresh.
+          return [
+            ...prev,
+            {
+              entity_id: msg.global_id,
+              camera_id: msg.camera_id,
+              zone_id: msg.zone_id,
+              status: "IDLE",
+            },
+          ];
+        });
         break;
       }
 
       case "WORKER_ACTIVE": {
-        setWorkers((prev) =>
-          prev.map((w) =>
-            w.entity_id === msg.global_id ? { ...w, status: "ACTIVE" } : w,
-          ),
-        );
+        setWorkers((prev) => {
+          const exists = prev.some((w) => w.entity_id === msg.global_id);
+          if (exists) {
+            return prev.map((w) =>
+              w.entity_id === msg.global_id ? { ...w, status: "ACTIVE" } : w,
+            );
+          }
+          return [
+            ...prev,
+            {
+              entity_id: msg.global_id,
+              camera_id: msg.camera_id,
+              zone_id: msg.zone_id,
+              status: "ACTIVE",
+            },
+          ];
+        });
         break;
       }
 
@@ -101,6 +155,9 @@ export function useLiveStatus() {
         break;
       }
 
+      // ZONE_TRANSITION / DELAY_ALERT / NEW_ALERT: not part of this hook's
+      // state. NEW_ALERT in particular belongs to the alerts feature —
+      // handle it there (useAlertsSocket), not here.
       default:
         break;
     }
@@ -141,13 +198,15 @@ export function useLiveStatus() {
       }
 
       retryTimeoutRef.current = setTimeout(async () => {
-        await loadInitialState();
+        await loadInitialState(); // no missed-event replay -> re-sync via REST
         connectSocketRef.current();
       }, retryDelayRef.current);
       retryDelayRef.current = Math.min(retryDelayRef.current * 2, 15000);
     };
   }, [handleEvent, loadInitialState]);
 
+  // Keep the ref pointed at the current connectSocket. This runs after
+  // render (not during it), which is what refs require.
   useEffect(() => {
     connectSocketRef.current = connectSocket;
   }, [connectSocket]);
@@ -167,6 +226,10 @@ export function useLiveStatus() {
     };
   }, [loadInitialState, connectSocket]);
 
+  // Derived from tables/workers state (already kept live by WS events
+  // above) rather than a second fetch — matches the docs' guidance to
+  // update these incrementally from WS events instead of re-polling
+  // /kpis/realtime.
   const tablesOccupied = tables.filter((t) => t.status === "OCCUPIED").length;
   const tablesDirty = tables.filter((t) => t.status === "DIRTY").length;
   const workersActive = workers.filter((w) => w.status === "ACTIVE").length;
